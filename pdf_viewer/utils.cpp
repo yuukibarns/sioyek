@@ -1414,29 +1414,44 @@ void index_generic(const std::vector<fz_stext_char*>& flat_chars, int page_numbe
     //std::wregex index_src_regex(L"[a-zA-Z]{3,}[ \t]+[0-9]+(\.[0-9]+)*");
     std::wsmatch match;
 
-
     int offset = 0;
     while (std::regex_search(page_string, match, index_dst_regex)) {
 
-        IndexedData new_data;
-        new_data.page = page_number;
-        std::wstring match_string = match.str();
-        new_data.text = strip_string(match_string);
-        new_data.y_offset = 0.0f;
-
-        int match_start_index = match.position();
-        int match_size = match_string.size();
-        for (int i = 0; i < match_size; i++) {
-            int index = offset + match_start_index + i;
-            if (page_rects[index]) {
-                new_data.y_offset = page_rects[index].value().y0;
+        // Check if any character in the match is bold (either real or synthetic)
+        bool is_bold = false;
+        int match_start = offset + match.position();
+        int match_length = match.length();
+        
+        for (int i = match_start; i < match_start + match_length; i++) {
+            if (i < flat_chars.size() && 
+                flat_chars[i]->font && 
+                (flat_chars[i]->font->flags.is_bold || flat_chars[i]->font->flags.fake_bold)) {
+                is_bold = true;
                 break;
             }
         }
-        offset += match_start_index + match_size;
-        page_string = match.suffix();
 
-        indices.push_back(new_data);
+        if (is_bold) {
+          IndexedData new_data;
+          new_data.page = page_number;
+          std::wstring match_string = match.str();
+          new_data.text = strip_string(match_string);
+          new_data.y_offset = 0.0f;
+
+          int match_start_index = match.position();
+          int match_size = match_string.size();
+          for (int i = 0; i < match_size; i++) {
+              int index = offset + match_start_index + i;
+              if (page_rects[index]) {
+                  new_data.y_offset = page_rects[index].value().y0;
+                  break;
+              }
+          }
+          indices.push_back(new_data);
+        }
+
+        offset += match.position() + match.length();
+        page_string = match.suffix();
     }
 }
 
